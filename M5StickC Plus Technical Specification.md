@@ -59,40 +59,6 @@ Because many ESP32-PICO-D4 pins are wired internally to peripherals, keep these 
 * **Power Rail Initialization:** In custom firmware (ESP-IDF / PlatformIO without the M5StickCPlus library), you must configure the **AXP192** over $I^2C$ (`0x34`) at boot to enable `LDO2` and `LDO3`—otherwise the LCD backlight and display logic remain unpowered.
 
 ---
-
-### Project 1: Real-Time 3D Motion Display + TXT Logger
-
-This project is very doable, provided you adjust one physical expectation about how accelerometers work.
-
-* **The Physics Trap (Speed/Position vs. Tilt):** An accelerometer measures proper acceleration ($a_x, a_y, a_z$, including Earth's $1g$ gravity vector), not speed or spatial coordinates. If your Python script tries to double-integrate raw acceleration ($\int a\,dt \rightarrow v$, $\int v\,dt \rightarrow x$) to move a 3D object across the screen, tiny MEMS sensor noise and bias will accumulate quadratically and send the object flying off-screen within seconds. Instead, use the gravity vector to compute **3D tilt orientation (pitch and roll)** with basic trigonometry ($\text{atan2}$)—this is drift-free, responsive, and smooth. *(Keep in mind that a 3-axis accelerometer alone cannot measure yaw rotation around the vertical Z-axis because spinning flat on a table does not change the gravity vector.)*
-* **Build It in Two Transport Stages:**
-1. **Stage A — USB Serial (UART):** Poll the ADXL345 at 50–100 Hz on the M5Stick and print lightweight CSV lines (`timestamp,ax,ay,az\n`) over USB at 115200 baud. Read the stream in Python with `pyserial`. This eliminates wireless debugging headaches while you get the math and rendering working.
-2. **Stage B — BLE Upgrade:** Once Stage A works, replace the UART print with a BLE GATT characteristic sending notifications, and swap `pyserial` on your PC for Python's `bleak` library.
-
-
-* **Python Logging & 3D Rendering Stack:** Log incoming samples straight to a `.txt`/`.csv` file, and pass the latest pitch/roll angles into **VPython** (which lets you orient a 3D box in ~15 lines of code) or **PyVista**.
-
----
-
-### Project 2: Motion-Reactive Tamagotchi on the M5Stick
-
-This is arguably the **best project to build first** because everything runs self-contained on the ESP32 inside the M5Stick without needing a PC-side receiver or BLE stack.
-
-* **Gesture Classification via Vector Magnitude:** You do not need complex machine learning to make the mascot feel alive. Compute total acceleration magnitude $\vert{}a\vert{} = \sqrt{a_x^2 + a_y^2 + a_z^2}$ (which sits around $1g$ at rest) and map simple thresholds to states:
-* **Idle / Sleeping:** $\vert{}a\vert{} \approx 1g$ with low variance for several seconds.
-* **Happy / Rocking:** Gentle, slow tilt changes along the X or Y axis.
-* **Dizzy / Annoyed:** Sharp spikes ($\vert{}a\vert{} > 2g$) caused by shaking.
-* **Surprised / Freefall:** $\vert{}a\vert{} \approx 0g$ briefly when tossed or dropped (the ADXL345 even includes built-in hardware registers for single-tap, double-tap, and free-fall detection).
-
-
-* **Clean Embedded Architecture:** Structure the firmware around a non-blocking `millis()` loop and a **Finite State Machine (FSM)** (`IDLE`, `HAPPY`, `DIZZY`, `SLEEPING`) that swaps 16-bit bitmap sprites on the 135×240 TFT LCD using the `M5Unified` / `M5GFX` library. You can also tie in the M5Stick's physical buttons for feeding/actions and its built-in passive buzzer for sound effects.
-
----
-
-### Suggested Order of Attack
-
-Start by reading raw `ax, ay, az` values from the ADXL345 onto the M5Stick screen to verify your I2C wiring. Turn that into the **Tamagotchi FSM** first to get comfortable with the hardware, and then reuse that exact sensor-polling loop as the transmitter for your **Python 3D visualizer**.
-
 ### 1. ESP32 GPIO Matrix vs. STM32 Alternate Functions
 
 On an **STM32 Nucleo-F411RE**, every pin is tied to a rigid hardware **Alternate Function (`AF0`–`AF15`)** table: if you want `I2C1_SCL`, the silicon forces you to use specific pins like `PB6` or `PB8`.
@@ -109,13 +75,13 @@ The **ESP32-PICO-D4** replaces that rigid mapping with a full **GPIO Matrix** (a
 
 Unlike a Nucleo board with ~50 exposed header pins, most of the ESP32-PICO-D4's pins inside the M5StickC Plus are permanently wired on the PCB to the ST7789v2 screen, AXP192 power management IC, MPU6886 IMU, buzzer, IR LED, and buttons. Only **five external GPIO lines** are broken out to the bottom Grove connector and the top 8-pin HAT header:
 
-| Location | Pin Label | ESP32 GPIO | Electrical & Peripheral Capabilities | Hardware Caveats |
-| --- | --- | --- | --- | --- |
-| **Grove Port (Bottom)** | Yellow | **GPIO 32** | Full I/O, ADC1, Touch, PWM, I2C, UART, SPI | Default Grove `SDA` (`Wire`) |
-| **Grove Port (Bottom)** | White | **GPIO 33** | Full I/O, ADC1, Touch, PWM, I2C, UART, SPI | Default Grove `SCL` (`Wire`) |
-| **Top HAT Header** | G0 | **GPIO 0** | Full I/O, ADC2, Touch, PWM, I2C, UART | **Boot strapping pin** (has pull-up; do not hold LOW during reset) |
-| **Top HAT Header** | G26 | **GPIO 26** | Full I/O, DAC2, ADC2, PWM, I2C, UART, SPI | Completely free general-purpose I/O |
-| **Top HAT Header** | G25 / G36 | **GPIO 25 + 36** | **G25:** Full I/O, DAC1, ADC2, PWM<br>
+| Location                | Pin Label | ESP32 GPIO       | Electrical & Peripheral Capabilities       | Hardware Caveats                                                   |
+| ----------------------- | --------- | ---------------- | ------------------------------------------ | ------------------------------------------------------------------ |
+| **Grove Port (Bottom)** | Yellow    | **GPIO 32**      | Full I/O, ADC1, Touch, PWM, I2C, UART, SPI | Default Grove `SDA` (`Wire`)                                       |
+| **Grove Port (Bottom)** | White     | **GPIO 33**      | Full I/O, ADC1, Touch, PWM, I2C, UART, SPI | Default Grove `SCL` (`Wire`)                                       |
+| **Top HAT Header**      | G0        | **GPIO 0**       | Full I/O, ADC2, Touch, PWM, I2C, UART      | **Boot strapping pin** (has pull-up; do not hold LOW during reset) |
+| **Top HAT Header**      | G26       | **GPIO 26**      | Full I/O, DAC2, ADC2, PWM, I2C, UART, SPI  | Completely free general-purpose I/O                                |
+| **Top HAT Header**      | G25 / G36 | **GPIO 25 + 36** | **G25:** Full I/O, DAC1, ADC2, PWM<br>     |                                                                    |
 
 <br>**G36:** **Input-only**, ADC1 | **Both ESP32 pins are physically shorted to the same header pin** |
 

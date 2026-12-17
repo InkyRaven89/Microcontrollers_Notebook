@@ -1,7 +1,16 @@
 I need to know what the following concepts stand for:
 
-- Python environments
-- Difference between pull-up and pull-down
+1. Python environments
+2. Difference between pull-up and pull-down
+3. The definition of the following peripherals
+	1. Full I/O
+	2. ADC
+	3. DAC
+	4. Touch
+	5. PWM
+	6. I2C
+	7. UART
+	8. SPI
 
 ---
 

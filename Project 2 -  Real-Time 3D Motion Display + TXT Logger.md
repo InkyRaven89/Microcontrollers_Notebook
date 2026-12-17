@@ -1,11 +1,3 @@
-I need to know what the following concepts stand for:
-
-- Python environments
-- Difference between pull-up and pull-down
-
----
-
-### Project 1: Real-Time 3D Motion Display + TXT Logger
 
 This project is very doable, provided you adjust one physical expectation about how accelerometers work.
 
